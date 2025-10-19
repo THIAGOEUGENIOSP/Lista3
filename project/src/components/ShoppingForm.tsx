@@ -1,24 +1,28 @@
-import React, { useState } from 'react';
-import { Plus } from 'lucide-react';
-import { supabase } from '../lib/supabase';
+import React, { useState, useEffect } from "react";
+import { Plus } from "lucide-react";
+import { supabase } from "../lib/supabase";
 
 interface ShoppingFormProps {
   onItemAdded: () => void;
+  selectedMonth: string | undefined; // Make selectedMonth optional
 }
 
-export default function ShoppingForm({ onItemAdded }: ShoppingFormProps) {
-  const [itemName, setItemName] = useState('');
-  const [quantity, setQuantity] = useState('1');
-  const [price, setPrice] = useState('');
+export default function ShoppingForm({
+  onItemAdded,
+  selectedMonth,
+}: ShoppingFormProps) {
+  const [itemName, setItemName] = useState("");
+  const [quantity, setQuantity] = useState("1");
+  const [price, setPrice] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [category, setCategory] = useState('');
+  const [category, setCategory] = useState("");
 
   const capitalizeText = (text: string) => {
     return text
       .toLowerCase()
-      .split(' ')
-      .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-      .join(' ');
+      .split(" ")
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(" ");
   };
 
   const handleItemNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -26,16 +30,14 @@ export default function ShoppingForm({ onItemAdded }: ShoppingFormProps) {
     setItemName(formattedText);
   };
   const formatPrice = (value: string) => {
-    // Remove tudo que não é dígito
-    const cleaned = value.replace(/\D/g, '');
-    
-    if (!cleaned) return '';
-    
-    // Converte para centavos e formata
+    const cleaned = value.replace(/\D/g, "");
+
+    if (!cleaned) return "";
+
     const cents = parseInt(cleaned, 10);
     const reais = cents / 100;
-    
-    return reais.toLocaleString('pt-BR', {
+
+    return reais.toLocaleString("pt-BR", {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     });
@@ -48,36 +50,49 @@ export default function ShoppingForm({ onItemAdded }: ShoppingFormProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     if (!itemName.trim() || !quantity) return;
 
     setIsSubmitting(true);
 
     try {
-      // Converte o preço formatado de volta para número, ou usa 0 se vazio
-      const priceNumber = price ? parseFloat(price.replace(/\./g, '').replace(',', '.')) : 0;
-      
-      const { error } = await supabase
-        .from('shopping_list')
-        .insert([
+      const priceNumber = price
+        ? parseFloat(price.replace(/\./g, "").replace(",", "."))
+        : 0;
+
+      // Check if selectedMonth is valid before splitting
+      if (selectedMonth && typeof selectedMonth === "string") {
+        const [year, month] = selectedMonth.split("-").map(Number);
+        const createdAt = new Date(
+          year,
+          month - 1,
+          new Date().getDate()
+        ).toISOString();
+
+        const { error } = await supabase.from("shopping_list").insert([
           {
             item_name: itemName.trim(),
             quantity: parseInt(quantity, 10),
             price: priceNumber,
             purchased: false,
+            created_at: createdAt,
           },
         ]);
 
-      if (error) throw error;
+        if (error) throw error;
+      } else {
+        console.error("selectedMonth is invalid:", selectedMonth);
+        alert("Erro: Mês selecionado inválido.");
+        return;
+      }
 
-      // Reset form
-      setItemName('');
-      setQuantity('1');
-      setPrice('');
+      setItemName("");
+      setQuantity("1");
+      setPrice("");
       onItemAdded();
     } catch (error) {
-      console.error('Error adding item:', error);
-      alert('Erro ao adicionar item. Tente novamente.');
+      console.error("Error adding item:", error);
+      alert("Erro ao adicionar item. Tente novamente.");
     } finally {
       setIsSubmitting(false);
     }
@@ -89,11 +104,14 @@ export default function ShoppingForm({ onItemAdded }: ShoppingFormProps) {
         <Plus className="w-5 h-5 text-blue-600" />
         Adicionar Item
       </h2>
-      
+
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div className="md:col-span-1">
-            <label htmlFor="itemName" className="block text-sm font-medium text-gray-700 mb-2">
+            <label
+              htmlFor="itemName"
+              className="block text-sm font-medium text-gray-700 mb-2"
+            >
               Nome do item *
             </label>
             <input
@@ -106,9 +124,12 @@ export default function ShoppingForm({ onItemAdded }: ShoppingFormProps) {
               required
             />
           </div>
-          
+
           <div>
-            <label htmlFor="quantity" className="block text-sm font-medium text-gray-700 mb-2">
+            <label
+              htmlFor="quantity"
+              className="block text-sm font-medium text-gray-700 mb-2"
+            >
               Quantidade *
             </label>
             <input
@@ -121,9 +142,12 @@ export default function ShoppingForm({ onItemAdded }: ShoppingFormProps) {
               required
             />
           </div>
-          
+
           <div>
-            <label htmlFor="price" className="block text-sm font-medium text-gray-700 mb-2">
+            <label
+              htmlFor="price"
+              className="block text-sm font-medium text-gray-700 mb-2"
+            >
               Valor unitário (R$)
             </label>
             <div className="relative">
@@ -140,9 +164,12 @@ export default function ShoppingForm({ onItemAdded }: ShoppingFormProps) {
               />
             </div>
           </div>
-          
+
           <div>
-            <label htmlFor="category" className="block text-sm font-medium text-gray-700 mb-2">
+            <label
+              htmlFor="category"
+              className="block text-sm font-medium text-gray-700 mb-2"
+            >
               Categoria
             </label>
             <select
@@ -163,14 +190,14 @@ export default function ShoppingForm({ onItemAdded }: ShoppingFormProps) {
             </select>
           </div>
         </div>
-        
+
         <button
           type="submit"
           disabled={isSubmitting || !itemName.trim() || !quantity}
           className="w-full md:w-auto bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 disabled:bg-gray-400 text-white font-medium py-2 px-6 rounded-md transition-all duration-200 flex items-center justify-center gap-2 shadow-md hover:shadow-lg"
         >
           <Plus className="w-4 h-4" />
-          {isSubmitting ? 'Adicionando...' : 'Adicionar Item'}
+          {isSubmitting ? "Adicionando..." : "Adicionar Item"}
         </button>
       </form>
     </div>

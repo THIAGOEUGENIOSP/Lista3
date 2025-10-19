@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from 'react';
-import { ShoppingCart, Users, Wifi } from 'lucide-react';
-import ShoppingForm from './components/ShoppingForm';
-import ShoppingList from './components/ShoppingList';
-import MonthTabs from './components/MonthTabs';
-import { supabase, ShoppingItem } from './lib/supabase';
+import React, { useState, useEffect } from "react";
+import { ShoppingCart, Users, Wifi } from "lucide-react";
+import ShoppingForm from "./components/ShoppingForm";
+import ShoppingList from "./components/ShoppingList";
+import MonthTabs from "./components/MonthTabs";
+import { supabase, ShoppingItem } from "./lib/supabase";
 
 interface AvailableMonth {
   year_month: string;
@@ -12,57 +12,64 @@ interface AvailableMonth {
 }
 
 function App() {
+  const getCurrentMonth = () => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(
+      2,
+      "0"
+    )}`;
+  };
+
   const [items, setItems] = useState<ShoppingItem[]>([]);
   const [availableMonths, setAvailableMonths] = useState<AvailableMonth[]>([]);
-  const [selectedMonth, setSelectedMonth] = useState<string>('');
+  const [selectedMonth, setSelectedMonth] = useState<string>(getCurrentMonth());
   const [isLoading, setIsLoading] = useState(true);
   const [isConnected, setIsConnected] = useState(true);
 
-  const getCurrentMonth = () => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  };
-
   const fetchAvailableMonths = async () => {
     try {
-      const { data, error } = await supabase.rpc('get_available_periods');
-      
+      const { data, error } = await supabase.rpc("get_available_periods");
+
       if (error) throw error;
-      
+
       const months = data || [];
       setAvailableMonths(months);
-      
+
       // Se não há mês selecionado, selecionar o mês atual ou o mais recente
       if (!selectedMonth) {
         const currentMonth = getCurrentMonth();
-        const hasCurrentMonth = months.some(m => m.year_month === currentMonth);
-        setSelectedMonth(hasCurrentMonth ? currentMonth : (months[0]?.year_month || currentMonth));
+        const hasCurrentMonth = months.some(
+          (m) => m.year_month === currentMonth
+        );
+        setSelectedMonth(
+          hasCurrentMonth ? currentMonth : months[0]?.year_month || currentMonth
+        );
       }
     } catch (error) {
-      console.error('Error fetching available months:', error);
+      console.error("Error fetching available months:", error);
     }
   };
 
   const fetchItems = async () => {
     try {
       // Calculate proper date range for the selected month
-      const [year, month] = selectedMonth.split('-').map(Number);
+      const [year, month] = selectedMonth.split("-").map(Number);
       const startDate = new Date(year, month - 1, 1); // First day of current month
       const endDate = new Date(year, month, 1); // First day of next month
 
       const { data, error } = await supabase
-        .from('shopping_list')
-        .select('*')
-        .gte('created_at', startDate.toISOString())
-        .lt('created_at', endDate.toISOString())
-        .order('item_name', { ascending: true });
+        .from("shopping_list")
+        .select("*")
+        .gte("created_at", startDate.toISOString())
+        .lt("created_at", endDate.toISOString())
+        .order("item_name", { ascending: true });
 
       if (error) throw error;
 
       setItems(data || []);
       setIsConnected(true);
     } catch (error) {
-      console.error('Error fetching items:', error);
+      console.error("Error fetching items:", error);
       setIsConnected(false);
     } finally {
       setIsLoading(false);
@@ -94,13 +101,13 @@ function App() {
 
     // Configurar real-time subscription
     const channel = supabase
-      .channel('shopping_list_changes')
+      .channel("shopping_list_changes")
       .on(
-        'postgres_changes',
+        "postgres_changes",
         {
-          event: '*',
-          schema: 'public',
-          table: 'shopping_list',
+          event: "*",
+          schema: "public",
+          table: "shopping_list",
         },
         () => {
           handleItemsChanged();
@@ -115,12 +122,7 @@ function App() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">Carregando lista de compras...</p>
-        </div>
-      </div>
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center"></div>
     );
   }
 
@@ -143,9 +145,17 @@ function App() {
               <span>Colaborativa</span>
             </div>
             <div className="flex items-center gap-2">
-              <div className={`w-2 h-2 rounded-full ${isConnected ? 'bg-green-500' : 'bg-red-500'}`} />
-              <Wifi className={`w-4 h-4 ${isConnected ? 'text-green-600' : 'text-red-500'}`} />
-              <span>{isConnected ? 'Online' : 'Offline'}</span>
+              <div
+                className={`w-2 h-2 rounded-full ${
+                  isConnected ? "bg-green-500" : "bg-red-500"
+                }`}
+              />
+              <Wifi
+                className={`w-4 h-4 ${
+                  isConnected ? "text-green-600" : "text-red-500"
+                }`}
+              />
+              <span>{isConnected ? "Online" : "Offline"}</span>
             </div>
           </div>
         </header>
@@ -164,14 +174,17 @@ function App() {
         )}
 
         {/* Form */}
-        <MonthTabs 
+        <MonthTabs
           availableMonths={availableMonths}
           selectedMonth={selectedMonth}
           onMonthChange={setSelectedMonth}
           onDataChanged={handleItemsChanged}
         />
 
-        <ShoppingForm onItemAdded={handleItemAdded} />
+        <ShoppingForm
+          onItemAdded={handleItemAdded}
+          selectedMonth={selectedMonth} // PASS THE PROP!
+        />
 
         {/* List */}
         <ShoppingList items={items} onItemsChanged={handleItemsChanged} />
@@ -179,7 +192,8 @@ function App() {
         {/* Footer */}
         <footer className="text-center mt-8 text-sm text-gray-500">
           <p>
-            🛒 Lista compartilhada • Todas as alterações são sincronizadas em tempo real
+            🛒 Lista compartilhada • Todas as alterações são sincronizadas em
+            tempo real
           </p>
         </footer>
       </div>
